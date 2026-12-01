@@ -6,7 +6,7 @@ import { CharacterSystem } from '../world/CharacterSystem';
 import { audioManager } from './AudioManager';
 import { buildExteriorScene, ExteriorAnimator } from '../world/ExteriorScene';
 import { buildConcourseScene, ConcourseAnimator } from '../world/ConcourseScene';
-import { buildDeckAndStoryScene, DeckSceneAnimator } from '../world/DecksAndStoryScenes';
+import { buildDeckAndStoryScene, DeckSceneAnimator, getVipCorridorLength } from '../world/DecksAndStoryScenes';
 import { buildPodInteriorScene } from '../world/PodScene';
 
 export interface InteractiveTarget {
@@ -191,6 +191,7 @@ export class SceneManager {
     } else {
       this.scene.background = new THREE.Color('#060b18');
       this.scene.fog = new THREE.FogExp2('#1c152b', 0.007);
+      const vipHalfLen = getVipCorridorLength(state.pods.length) / 2;
       if (!preservePosition) {
         const startZ =
           sceneId === 'basic'
@@ -198,7 +199,7 @@ export class SceneManager {
             : sceneId === 'premium'
             ? 12.2
             : sceneId === 'vip'
-            ? 10.2
+            ? vipHalfLen - 2.6
             : 6.2;
         this.playerPos.set(0, 1.65, startZ);
         this.playerYaw = 0;
@@ -210,7 +211,7 @@ export class SceneManager {
           : sceneId === 'premium'
           ? { minX: -4.8, maxX: 4.8, minZ: -13.5, maxZ: 13.5 }
           : sceneId === 'vip'
-          ? { minX: -2.9, maxX: 2.9, minZ: -11.5, maxZ: 11.5 }
+          ? { minX: -2.9, maxX: 2.9, minZ: -vipHalfLen + 1.5, maxZ: vipHalfLen - 1.5 }
           : { minX: -6.5, maxX: 6.5, minZ: -7.2, maxZ: 7.2 };
 
       this.deckAnimator = buildDeckAndStoryScene(sceneId, this.worldRoot, this.registerInteractive);

@@ -33,8 +33,14 @@ export function buildDeckAndStoryScene(
   return buildBasicPassengerDeckScene(root, registerInteractive);
 }
 
+export function getVipCorridorLength(podCount: number): number {
+  const doorCount = Math.min(Math.max(podCount, 8), 30);
+  const pairCount = Math.ceil(doorCount / 2);
+  return Math.max(26, pairCount * 4.8 + 8);
+}
+
 /**
- * 1. VIP DECK CORRIDOR (Completely enclosed on all 4 sides: Port, Starboard, Forward Sealed Bulkhead Wall, and Aft Lift Wall!)
+ * 1. VIP DECK CORRIDOR (Completely enclosed on all 4 sides, dynamically expanding up to 30 Pod Doors!)
  */
 function buildVipCorridorScene(
   root: THREE.Group,
@@ -42,11 +48,16 @@ function buildVipCorridorScene(
 ): DeckSceneAnimator {
   const state = gameStore.getState();
   const lightsOn = state.deckLightsOn;
+  const vipPods = state.pods;
+  const doorCount = Math.min(Math.max(vipPods.length, 8), 30);
+  const pairCount = Math.ceil(doorCount / 2);
+  const corridorLen = getVipCorridorLength(vipPods.length);
+  const halfLen = corridorLen / 2;
 
-  FurnitureBuilder.addInteriorEnvironmentAndSeaBackdrop(root, 9, 26);
+  FurnitureBuilder.addInteriorEnvironmentAndSeaBackdrop(root, 9, corridorLen);
 
   const wallTex = TextureFactory.createArtDecoWallTexture('#4c3556', '#21172b', '#e5c787');
-  wallTex.repeat.set(6, 1);
+  wallTex.repeat.set(Math.ceil(corridorLen / 4.2), 1);
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.42, metalness: 0.15 });
   const endWallTex = TextureFactory.createArtDecoWallTexture('#4c3556', '#21172b', '#e5c787');
   endWallTex.repeat.set(2, 1);
@@ -56,25 +67,25 @@ function buildVipCorridorScene(
   const marbleBorderMat = new THREE.MeshStandardMaterial({ color: '#e6e4e0', roughness: 0.25, metalness: 0.1 });
   const brassMat = new THREE.MeshStandardMaterial({ color: '#e5c787', roughness: 0.25, metalness: 0.85 });
 
-  const marbleFloor = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 26), marbleBorderMat);
+  const marbleFloor = new THREE.Mesh(new THREE.PlaneGeometry(7.6, corridorLen), marbleBorderMat);
   marbleFloor.rotation.x = -Math.PI / 2;
   root.add(marbleFloor);
 
-  const carpetTex = TextureFactory.createRunnerCarpetTexture(7);
+  const carpetTex = TextureFactory.createRunnerCarpetTexture(Math.ceil(corridorLen / 3.7));
   const runnerCarpet = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.6, 26),
+    new THREE.PlaneGeometry(3.6, corridorLen),
     new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.65 })
   );
   runnerCarpet.rotation.x = -Math.PI / 2;
   runnerCarpet.position.y = 0.015;
   root.add(runnerCarpet);
 
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 26), ceilingMat);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(7.6, corridorLen), ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = 4.2;
   root.add(ceiling);
 
-  for (let z = -10; z <= 10; z += 4) {
+  for (let z = -halfLen + 3; z <= halfLen - 3; z += 4.4) {
     const crossBar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.07, 0.09), brassMat);
     crossBar.position.set(0, 4.15, z);
     root.add(crossBar);
@@ -85,73 +96,76 @@ function buildVipCorridorScene(
   }
 
   // Left, Right, Forward (-Z), and Aft (+Z) Solid Corridor Bulkhead Walls (Zero gaps!)
-  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.2, 26), wallMat);
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.2, corridorLen), wallMat);
   leftWall.position.set(-3.8, 2.1, 0);
-  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.2, 26), wallMat);
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.2, corridorLen), wallMat);
   rightWall.position.set(3.8, 2.1, 0);
   const forwardEndWall = new THREE.Mesh(new THREE.BoxGeometry(7.9, 4.2, 0.36), endWallMat);
-  forwardEndWall.position.set(0, 2.1, -12.9);
+  forwardEndWall.position.set(0, 2.1, -halfLen + 0.1);
   const aftEndWall = new THREE.Mesh(new THREE.BoxGeometry(7.9, 4.2, 0.36), endWallMat);
-  aftEndWall.position.set(0, 2.1, 12.9);
+  aftEndWall.position.set(0, 2.1, halfLen - 0.1);
   root.add(leftWall, rightWall, forwardEndWall, aftEndWall);
 
   const lightSwitch = FurnitureBuilder.createWallLightSwitch(registerInteractive);
-  lightSwitch.position.set(-3.58, 1.45, 9.8);
+  lightSwitch.position.set(-3.58, 1.45, halfLen - 3.2);
   lightSwitch.rotation.y = Math.PI / 2;
   root.add(lightSwitch);
 
-  const vipPods = state.pods;
-  const zSlots = [-8.2, -3.4, 1.4, 6.2];
+  const startSlotZ = halfLen - 6.8;
+  for (let idx = 0; idx < pairCount; idx++) {
+    const z = startSlotZ - idx * 4.8;
+    const leftPod = vipPods[idx * 2];
+    if (leftPod) {
+      const leftDoor = FurnitureBuilder.createArtDecoPodDoor(
+        leftPod.podNumber,
+        'VIP D-09',
+        leftPod.ownerHandle,
+        leftPod.privacy
+      );
+      leftDoor.position.set(-3.62, 0, z);
+      leftDoor.rotation.y = Math.PI;
+      root.add(leftDoor);
 
-  zSlots.forEach((z, idx) => {
-    const leftPod = vipPods[idx * 2] || vipPods[0];
-    const leftDoor = FurnitureBuilder.createArtDecoPodDoor(
-      leftPod.podNumber,
-      'VIP D-09',
-      leftPod.ownerHandle,
-      leftPod.privacy
-    );
-    leftDoor.position.set(-3.62, 0, z);
-    leftDoor.rotation.y = Math.PI;
-    root.add(leftDoor);
+      registerInteractive(
+        leftDoor,
+        `VIP Pod #${leftPod.podNumber} · ${leftPod.ownerHandle}`,
+        'Click or [E] to Inspect or Enter VIP Pod',
+        () => {
+          gameStore.setDrawer('pod_inspect', leftPod.podNumber);
+        }
+      );
+    }
 
-    registerInteractive(
-      leftDoor,
-      `VIP Pod #${leftPod.podNumber} · ${leftPod.ownerHandle}`,
-      'Click or [E] to Inspect or Enter VIP Pod',
-      () => {
-        gameStore.setDrawer('pod_inspect', leftPod.podNumber);
-      }
-    );
+    const rightPod = vipPods[idx * 2 + 1];
+    if (rightPod) {
+      const rightDoor = FurnitureBuilder.createArtDecoPodDoor(
+        rightPod.podNumber,
+        'VIP D-09',
+        rightPod.ownerHandle,
+        rightPod.privacy
+      );
+      rightDoor.position.set(3.62, 0, z);
+      root.add(rightDoor);
 
-    const rightPod = vipPods[idx * 2 + 1] || vipPods[1];
-    const rightDoor = FurnitureBuilder.createArtDecoPodDoor(
-      rightPod.podNumber,
-      'VIP D-09',
-      rightPod.ownerHandle,
-      rightPod.privacy
-    );
-    rightDoor.position.set(3.62, 0, z);
-    root.add(rightDoor);
+      registerInteractive(
+        rightDoor,
+        `VIP Pod #${rightPod.podNumber} · ${rightPod.ownerHandle}`,
+        'Click or [E] to Inspect or Enter VIP Pod',
+        () => {
+          gameStore.setDrawer('pod_inspect', rightPod.podNumber);
+        }
+      );
+    }
 
-    registerInteractive(
-      rightDoor,
-      `VIP Pod #${rightPod.podNumber} · ${rightPod.ownerHandle}`,
-      'Click or [E] to Inspect or Enter VIP Pod',
-      () => {
-        gameStore.setDrawer('pod_inspect', rightPod.podNumber);
-      }
-    );
-
-    if (z < 6) {
+    if (idx < pairCount - 1) {
       const sconceMat = new THREE.MeshBasicMaterial({ color: lightsOn ? '#fff6e5' : '#4a3d52' });
       for (const side of [-1, 1]) {
         const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.24), sconceMat);
-        sconce.position.set(side * 3.58, 1.85, z + 2.4);
+        sconce.position.set(side * 3.58, 1.85, z - 2.4);
         root.add(sconce);
       }
     }
-  });
+  }
 
   const sealedDoor = FurnitureBuilder.createSealedCorridorEndDoor(
     'RESTRICTED · SEALED BULKHEAD',
@@ -161,11 +175,11 @@ function buildVipCorridorScene(
       gameStore.setScene('service');
     }
   );
-  sealedDoor.position.set(0, 0, -12.55);
+  sealedDoor.position.set(0, 0, -halfLen + 0.45);
   root.add(sealedDoor);
 
   const liftFrame = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.4, 0.2), brassMat);
-  liftFrame.position.set(0, 1.7, 12.68);
+  liftFrame.position.set(0, 1.7, halfLen - 0.32);
   const liftDoor = new THREE.Mesh(
     new THREE.PlaneGeometry(2.8, 3.2),
     new THREE.MeshBasicMaterial({
@@ -175,7 +189,7 @@ function buildVipCorridorScene(
       }),
     })
   );
-  liftDoor.position.set(0, 1.65, 12.56);
+  liftDoor.position.set(0, 1.65, halfLen - 0.44);
   liftDoor.rotation.y = Math.PI;
   root.add(liftFrame, liftDoor);
   registerInteractive(liftDoor, 'VIP Deck Lift', 'Open Deck Lift Panel', () => gameStore.setDrawer('lift'));

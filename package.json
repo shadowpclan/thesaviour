@@ -9,10 +9,12 @@
     "preview": "vite preview --port 5173"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/three": "^0.170.0",
+    "@vercel/node": "^34.0.0",
     "typescript": "^5.6.3",
     "vite": "^6.0.0"
   }

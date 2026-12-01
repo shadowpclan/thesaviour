@@ -16,6 +16,7 @@ export function buildPodInteriorScene(
   const state = gameStore.getState();
   const lightsOn = state.deckLightsOn;
   const pod = state.pods.find((p) => p.podNumber === podNumber) || state.pods[0];
+  const canEdit = gameStore.isPodOwner(pod.podNumber);
 
   FurnitureBuilder.addInteriorEnvironmentAndSeaBackdrop(root, 6, 6);
 
@@ -56,7 +57,7 @@ export function buildPodInteriorScene(
   backWall.position.set(0, 1.6, -2.8);
   root.add(backWall);
 
-  // Left Wall (-X): Solid Enclosed Wall with a Punched Mullioned Ocean Window & Side Pillars (Zero gaps!)
+  // Left Wall (-X): Solid Enclosed Wall with a Punched Mullioned Ocean Window & Side Pillars
   const leftWindowedWall = FurnitureBuilder.createSolidWallWithWindows({
     totalLength: 5.6,
     wallHeight: 3.2,
@@ -128,7 +129,7 @@ export function buildPodInteriorScene(
     );
   }
 
-  // 3. Render Placed Catalog Furniture Items on the Pod Grid
+  // 3. Render Placed Catalog Furniture Items on the Pod Grid (Only Pod Owner can rotate!)
   pod.items.forEach((placed, idx) => {
     const spec = DECOR_CATALOG.find((c) => c.id === placed.itemId);
     if (!spec) return;
@@ -143,8 +144,9 @@ export function buildPodInteriorScene(
     registerInteractive(
       itemGroup,
       spec.name,
-      'Click to rotate item 90°',
+      canEdit ? 'Click to rotate item 90°' : 'Decor item (Owner locked)',
       () => {
+        if (!canEdit) return;
         gameStore.updatePodDecor(pod.podNumber, (p) => {
           const target = p.items[idx];
           if (target) {

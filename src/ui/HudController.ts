@@ -16,6 +16,7 @@ export class HudController {
   private liftToastText: string | null = null;
   private crewTab: 'cast' | 'manifest' | 'story' | 'jobs' = 'cast';
   private manifestSearch = '';
+  private podDirectorySearch = '';
   private tierFilter: 'ALL' | 'VIP' | 'Premium' | 'Basic' | 'Crew' = 'ALL';
   private selectedCharacterProfile: CastCharacter | null = null;
 
@@ -130,7 +131,7 @@ export class HudController {
           </div>
           <div class="status-banner-pill">
             <span class="status-pulse"></span>
-            <span>Day ${state.shipConfig.dayNumber} · ${state.shipConfig.daysUntilSail} days until sail · ${state.shipConfig.aboardCount}+ aboard</span>
+            <span>Day ${state.shipConfig.dayNumber} · ${state.shipConfig.daysUntilSail} days until sail · ${state.shipConfig.aboardCount}+ aboard${state.syncStatus === 'live' ? ' · Live Sync' : ''}</span>
           </div>
         </div>
 
@@ -328,6 +329,12 @@ export class HudController {
   private renderPodDecoratorDock(): string {
     const state = gameStore.getState();
     const pod = state.pods.find((p) => p.podNumber === state.activePodNumber) || state.pods[0];
+    const isOwner = gameStore.isPodOwner(pod.podNumber);
+    const saveText = state.isSavingPod
+      ? 'Saving...'
+      : state.syncStatus === 'live'
+      ? 'Synced ✓'
+      : 'Saved Locally ✓';
 
     return `
       <aside class="decorator-dock hud-interactive">
@@ -341,43 +348,74 @@ export class HudController {
           </button>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <span style="font-size:11.5px;color:var(--text-muted);">${pod.bio}</span>
-          <span class="saved-badge">Saved ✓</span>
+          <span class="saved-badge">${isOwner ? saveText : 'Owner Protected 🔒'}</span>
         </div>
 
-        <div>
-          <div class="section-label" style="margin-bottom:6px;">Wall Color Palette</div>
-          <div class="swatch-row">
-            ${POD_WALL_SWATCHES.map(
-              (sw) => `
-              <button class="color-swatch ${pod.wallColor === sw.hex ? 'active' : ''}"
-                data-wall-hex="${sw.hex}"
-                title="${sw.name}"
-                style="background:${sw.hex};"></button>
-            `
-            ).join('')}
+        ${
+          isOwner
+            ? `
+          <div>
+            <div class="section-label" style="margin-bottom:6px;">Wall Color Palette</div>
+            <div class="swatch-row">
+              ${POD_WALL_SWATCHES.map(
+                (sw) => `
+                <button class="color-swatch ${pod.wallColor === sw.hex ? 'active' : ''}"
+                  data-wall-hex="${sw.hex}"
+                  title="${sw.name}"
+                  style="background:${sw.hex};"></button>
+              `
+              ).join('')}
+            </div>
           </div>
-        </div>
 
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span class="section-label">Place Catalog Furniture</span>
-            <button class="drawer-tab" id="pod-undo-item" style="padding:3px 10px;font-size:11px;">Undo Last</button>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="section-label">Place Catalog Furniture</span>
+              <button class="drawer-tab" id="pod-undo-item" style="padding:3px 10px;font-size:11px;">Undo Last</button>
+            </div>
+            <div class="catalog-grid">
+              ${DECOR_CATALOG.filter((item) => state.unlockedItems.includes(item.id))
+                .map(
+                  (item) => `
+                <button class="catalog-item-btn" data-place-item="${item.id}">
+                  <span class="catalog-item-title">+ ${item.name}</span>
+                  <span class="catalog-item-meta">${item.category}</span>
+                </button>
+              `
+                )
+                .join('')}
+            </div>
           </div>
-          <div class="catalog-grid">
-            ${DECOR_CATALOG.filter((item) => state.unlockedItems.includes(item.id))
-              .map(
-                (item) => `
-              <button class="catalog-item-btn" data-place-item="${item.id}">
-                <span class="catalog-item-title">+ ${item.name}</span>
-                <span class="catalog-item-meta">${item.category}</span>
+        `
+            : `
+          <div class="glass-section-card" style="padding:11px 12px;">
+            <div class="section-label">Visiting ${pod.ownerHandle}'s Pod</div>
+            <p style="font-size:11.5px;color:var(--text-muted);line-height:1.4;">
+              Decor & walls are locked by the owner so visitors can never alter or undo this room.
+            </p>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-gold" id="visitor-star-pod-btn" style="padding:8px 10px;font-size:12px;">
+                ★ Give Star (${pod.stars})
               </button>
-            `
-              )
-              .join('')}
+              <button class="btn-glass" id="visitor-open-guestbook-btn" style="padding:8px 10px;font-size:12px;">
+                Door Note
+              </button>
+            </div>
           </div>
-        </div>
+
+          <div class="glass-section-card" style="padding:10px 12px;">
+            <div class="section-label">Owner? Unlock Editing With PIN</div>
+            <div style="display:flex;gap:6px;">
+              <input class="field-input" id="visitor-unlock-pin-input" type="password" maxlength="12" placeholder="Enter Owner PIN" style="padding:7px 10px;font-size:12px;" />
+              <button class="btn-glass" id="visitor-unlock-pod-btn" style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+                Unlock
+              </button>
+            </div>
+          </div>
+        `
+        }
       </aside>
     `;
   }
@@ -458,13 +496,16 @@ export class HudController {
 
               <label class="section-label">Pod Door Privacy</label>
               <select class="field-select" id="claim-privacy-select">
-                <option value="public">Public (Visitors can enter & leave friendly notes)</option>
+                <option value="public">Public (Visitors can view & leave friendly notes)</option>
                 <option value="friends">Friends-Only (Visitors knock to request entry)</option>
                 <option value="private">Private Berth</option>
               </select>
 
+              <label class="section-label">4-Digit Owner PIN (Protects Your Pod)</label>
+              <input class="field-input" id="claim-pin-input" type="password" maxlength="12" placeholder="e.g. 1234 — prevents others from editing your room" />
+
               <button class="btn-gold" id="confirm-claim-pod-btn" style="margin-top:6px;">
-                ${state.claimedPodNumber ? `Update & Enter Pod #${state.claimedPodNumber}` : 'Claim My Free Pod & Step Inside'}
+                ${state.claimedPodNumber ? `Claim New Pod or Enter #${state.claimedPodNumber}` : 'Claim My Permanent Pod & Step Inside'}
               </button>
             </div>
           </div>
@@ -495,6 +536,9 @@ export class HudController {
               <div style="display:flex;gap:10px;margin-top:6px;">
                 <button class="btn-gold" id="enter-inspected-pod-btn">
                   Step Inside Pod #${pod.podNumber}
+                </button>
+                <button class="btn-glass" id="inspect-star-pod-btn">
+                  ★ ${pod.stars}
                 </button>
               </div>
             </div>
@@ -743,19 +787,29 @@ export class HudController {
             this.crewTab === 'manifest'
               ? `
             <div class="glass-section-card">
-              <div class="section-label">VIP Guest & Officer Private Pods (Deck 9)</div>
+              <div class="section-label">VIP & Resident Pods (Deck 9 · Permanent Sync)</div>
               <p style="font-size:12px;color:var(--text-muted);">
-                Personal pods are reserved for VIP guests & command officers. Premium passengers have luxury lounge seating on Deck 7, and Basic passengers have assigned berth seating on Deck 4.
+                Every claimed pod stays permanently aboard Saviour. Search by @handle or Pod #.
               </p>
             </div>
+            <input class="field-input" id="pod-directory-search-input" value="${this.podDirectorySearch}" placeholder="Search pod by @handle or Pod # (e.g. 1001, @slumpzz415)..." />
             ${state.pods
+              .filter((pod) => {
+                const pq = this.podDirectorySearch.trim().toLowerCase();
+                return (
+                  !pq ||
+                  pod.ownerHandle.toLowerCase().includes(pq) ||
+                  String(pod.podNumber).includes(pq) ||
+                  pod.displayName.toLowerCase().includes(pq)
+                );
+              })
               .map(
                 (pod) => `
               <div class="resident-row">
                 <div class="resident-avatar">${pod.ownerHandle.replace('@', '').charAt(0).toUpperCase()}</div>
                 <div style="flex:1;">
                   <div style="font-weight:700;font-size:13.5px;color:var(--text-ivory);">${pod.ownerHandle}</div>
-                  <div style="font-size:11.5px;color:var(--gold-primary);">VIP Pod #${pod.podNumber} · ${pod.roleBadge}</div>
+                  <div style="font-size:11.5px;color:var(--gold-primary);">Pod #${pod.podNumber} · ${pod.roleBadge} · ★ ${pod.stars}</div>
                 </div>
                 <button class="btn-glass" data-visit-pod="${pod.podNumber}" style="padding:7px 12px;font-size:12px;">
                   Enter Pod
@@ -964,7 +1018,8 @@ export class HudController {
       });
     });
 
-    this.rootEl.querySelector('#confirm-claim-pod-btn')?.addEventListener('click', () => {
+    this.rootEl.querySelector('#confirm-claim-pod-btn')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
       const handle = (this.rootEl.querySelector('#claim-handle-input') as HTMLInputElement)?.value || '@voyager';
       const name = (this.rootEl.querySelector('#claim-name-input') as HTMLInputElement)?.value || 'Voyager';
       const deck = ((this.rootEl.querySelector('#claim-deck-select') as HTMLSelectElement)?.value || 'vip') as
@@ -975,13 +1030,52 @@ export class HudController {
         | 'public'
         | 'friends'
         | 'private';
+      const pin = (this.rootEl.querySelector('#claim-pin-input') as HTMLInputElement)?.value || '';
 
-      const podNum = gameStore.claimPod(handle, name, deck, privacy);
+      btn.disabled = true;
+      btn.textContent = 'Claiming Permanent Pod...';
+
+      const result = await gameStore.claimPod(handle, name, deck, privacy, pin);
       audioManager.playConfirmTone();
       gameStore.setDrawer(null);
       gameStore.setPodViewMode('look');
-      gameStore.setScene('pod', podNum);
-      this.showToast(`Welcome home! Pod #${podNum} claimed for ${handle}`);
+      gameStore.setScene('pod', result.podNumber);
+      this.showToast(
+        result.synced
+          ? `Permanent Pod #${result.podNumber} synced for ${handle}!`
+          : `Pod #${result.podNumber} claimed for ${handle}`
+      );
+    });
+
+    this.rootEl.querySelector('#visitor-star-pod-btn')?.addEventListener('click', () => {
+      audioManager.playConfirmTone();
+      gameStore.starPod(state.activePodNumber);
+      this.showToast(`Gave a ★ Star to Pod #${state.activePodNumber}!`);
+    });
+
+    this.rootEl.querySelector('#visitor-open-guestbook-btn')?.addEventListener('click', () => {
+      audioManager.playUiTap();
+      gameStore.setDrawer('pod_inspect', state.activePodNumber);
+    });
+
+    this.rootEl.querySelector('#visitor-unlock-pod-btn')?.addEventListener('click', async () => {
+      const pin = (this.rootEl.querySelector('#visitor-unlock-pin-input') as HTMLInputElement)?.value || '';
+      const res = await gameStore.unlockPodWithPin(state.activePodNumber, pin);
+      if (res.ok) {
+        audioManager.playConfirmTone();
+        this.sceneManager.loadScene('pod', true);
+        this.showToast(`Pod #${state.activePodNumber} unlocked for editing!`);
+      } else {
+        audioManager.playUiTap();
+        this.showToast(res.error || 'Incorrect Owner PIN.');
+      }
+    });
+
+    this.rootEl.querySelector('#inspect-star-pod-btn')?.addEventListener('click', () => {
+      const podNum = state.selectedInspectPod || 900;
+      audioManager.playConfirmTone();
+      gameStore.starPod(podNum);
+      this.showToast(`Gave a ★ Star to Pod #${podNum}!`);
     });
 
     this.rootEl.querySelectorAll('[data-wall-hex]').forEach((btn) => {
@@ -1089,6 +1183,19 @@ export class HudController {
         if (refocused) {
           refocused.focus();
           refocused.setSelectionRange(this.manifestSearch.length, this.manifestSearch.length);
+        }
+      });
+    }
+
+    const podSearchInput = this.rootEl.querySelector('#pod-directory-search-input') as HTMLInputElement | null;
+    if (podSearchInput) {
+      podSearchInput.addEventListener('input', (e) => {
+        this.podDirectorySearch = (e.target as HTMLInputElement).value;
+        this.render();
+        const refocused = this.rootEl.querySelector('#pod-directory-search-input') as HTMLInputElement | null;
+        if (refocused) {
+          refocused.focus();
+          refocused.setSelectionRange(this.podDirectorySearch.length, this.podDirectorySearch.length);
         }
       });
     }
