@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>SAVIOUR · Boarding & Resident Services</title>
+    <meta name="description" content="Board Saviour — a 3D browser game where residents claim a pod, explore connected ship decks, meet 112+ named passengers and crew, and play skill games before we sail." />
+    <meta name="theme-color" content="#050b16" />
+    <meta property="og:title" content="SAVIOUR · Boarding & Resident Services" />
+    <meta property="og:description" content="Board Saviour — a 3D browser game where residents claim a pod, explore connected ship decks, meet 112+ named passengers and crew, and play skill games before we sail." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SAVIOUR · Boarding & Resident Services" />
+    <meta name="twitter:description" content="Board Saviour — a 3D browser game where residents claim a pod, explore connected ship decks, meet 112+ named passengers and crew, and play skill games before we sail." />
+    <meta name="twitter:image" content="/og-preview.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Marcellus&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main class="game-shell" id="app">
+      <div class="world" id="world-container">
+        <canvas id="game-canvas"></canvas>
+      </div>
+      <div class="vignette"></div>
+      <div id="nametags-layer" class="nametags-layer"></div>
+      <div id="hud-root" class="hud-root"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
